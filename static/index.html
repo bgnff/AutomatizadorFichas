@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Validador de Fichas - Processo Seletivo</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: #f3f6fb; color: #1e293b; padding: 24px; }
+    .container { max-width: 1400px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+    h1 { margin: 0 0 6px; font-size: 22px; color: #0f172a; }
+    p.sub { margin: 0 0 20px; color: #64748b; font-size: 14px; }
+    .controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+    input[type="text"] { flex: 1; min-width: 280px; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    button { border: none; border-radius: 8px; padding: 11px 20px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.15s; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-success:hover { background: #15803d; }
+    .btn-success:disabled { background: #94a3b8; cursor: not-allowed; }
+    .stats { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .badge { padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+    .badge-total { background: #e2e8f0; color: #334155; }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-err { background: #fee2e2; color: #991b1b; }
+    .table-wrap { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #1e3a8a; color: #fff; padding: 10px 8px; text-align: left; white-space: nowrap; }
+    td { padding: 6px 8px; border-top: 1px solid #e2e8f0; vertical-align: middle; }
+    tr.invalida { background: #fef2f2; }
+    td input { width: 100%; min-width: 85px; padding: 5px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px; }
+    .status-ok { color: #16a34a; font-weight: 700; }
+    .status-err { color: #dc2626; font-weight: 700; cursor: help; }
+    .msg { margin-top: 12px; font-size: 14px; color: #334155; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Validador de Fichas Digitalizadas</h1>
+    <p class="sub">Leia a pasta com as fichas da impressora, confira os campos validados e clique em <strong>Gerar Planilha</strong>.</p>
+
+    <div class="controls">
+      <input type="text" id="pasta" placeholder="Caminho da pasta com as fichas (padrão: fichas_entrada)" />
+      <button class="btn-primary" onclick="analisarPasta()">Analisar Fichas da Pasta</button>
+      <button class="btn-success" id="btnGerar" onclick="gerarPlanilha()" disabled>Gerar Planilha</button>
+    </div>
+
+    <div class="stats" id="stats" style="display:none;">
+      <span class="badge badge-total" id="stTotal">Total: 0</span>
+      <span class="badge badge-ok" id="stOk">Válidas: 0</span>
+      <span class="badge badge-err" id="stErr">Com pendência: 0</span>
+    </div>
+
+    <div class="table-wrap" id="tableWrap" style="display:none;">
+      <table>
+        <thead>
+          <tr>
+            <th>Arquivo</th>
+            <th>Status</th>
+            <th>Código</th>
+            <th>Nome</th>
+            <th>Idade</th>
+            <th>Telefone</th>
+            <th>Bairro</th>
+            <th>Região</th>
+            <th>Caixa</th>
+            <th>Inscrição</th>
+            <th>Escolaridade</th>
+            <th>Turno</th>
+            <th>Sexo</th>
+            <th>Indicação</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <script>
+    const CAMPOS = [
+      "codigo", "nome", "idade", "telefone", "bairro", "regiao",
+      "caixa", "inscricao", "escolaridade", "turno", "sexo", "indicacao"
+    ];
+    let fichasAtuais = [];
+
+    async function analisarPasta() {
+      const pasta = document.getElementById("pasta").value;
+      const msg = document.getElementById("msg");
+      msg.textContent = "Analisando fichas da pasta...";
+
+      try {
+        const resp = await fetch("/api/analisar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pasta })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || "Erro ao analisar pasta");
+
+        fichasAtuais = data.fichas;
+        document.getElementById("stats").style.display = "flex";
+        document.getElementById("stTotal").textContent = `Total: ${data.total}`;
+        document.getElementById("stOk").textContent = `Válidas: ${data.validas}`;
+        document.getElementById("stErr").textContent = `Com pendência: ${data.com_erro}`;
+
+        renderTabela();
+        document.getElementById("btnGerar").disabled = fichasAtuais.length === 0;
+        msg.textContent = fichasAtuais.length === 0
+          ? "Nenhuma ficha encontrada na pasta."
+          : "Análise concluída. Confira os dados e clique em Gerar Planilha.";
+      } catch (err) {
+        msg.textContent = "Erro: " + err.message;
+      }
+    }
+
+    function renderTabela() {
+      const tbody = document.getElementById("tbody");
+      tbody.innerHTML = "";
+      document.getElementById("tableWrap").style.display = fichasAtuais.length ? "block" : "none";
+
+      fichasAtuais.forEach((item, idx) => {
+        const tr = document.createElement("tr");
+        if (!item.valido) tr.className = "invalida";
+
+        const statusHtml = item.valido
+          ? `<span class="status-ok">OK</span>`
+          : `<span class="status-err" title="${(item.erros || []).join('\n')}">Pendência (${item.erros.length})</span>`;
+
+        let cols = `<td>${item.arquivo}</td><td>${statusHtml}</td>`;
+        CAMPOS.forEach(c => {
+          const val = (item.dados[c] || "").replace(/"/g, "&quot;");
+          cols += `<td><input value="${val}" onchange="fichasAtuais[${idx}].dados['${c}'] = this.value" /></td>`;
+        });
+        tr.innerHTML = cols;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function gerarPlanilha() {
+      const msg = document.getElementById("msg");
+      msg.textContent = "Gerando planilha Excel...";
+      try {
+        const resp = await fetch("/api/gerar-planilha", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fichas: fichasAtuais.map(f => f.dados) })
+        });
+        if (!resp.ok) throw new Error("Falha ao gerar planilha");
+
+        const blob = await resp.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "fichas_processo_seletivo.xlsx";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+        msg.textContent = "Planilha gerada e baixada com sucesso!";
+      } catch (err) {
+        msg.textContent = "Erro: " + err.message;
+      }
+    }
+  </script>
+</body>
+</html>

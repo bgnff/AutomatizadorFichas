@@ -1,0 +1,12 @@
+B
+Código: 1042
+Nome: Maria Silva Santos
+Idade: 19
+Telefone: (31) 99876-5432
+Bairro: Centro
+Região: Sul
+Inscrição: 01/12/2026
+Escolaridade: Ensino Médio Completo
+Turno: Manhã
+Sexo: Feminino
+Indicação: João Pereira
